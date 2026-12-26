@@ -4,11 +4,13 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { MODEL, API, config, acceptsCamera, upstreamError } from './live.js';
+import { localTutor } from './local.js';
 
 const files = {
   '/': ['index.html', 'text/html'],
   '/style.css': ['style.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript'],
+  '/local-tutor.js': ['local-tutor.js', 'text/javascript'],
   '/rtc.js': ['rtc.js', 'text/javascript'],
   '/camera.js': ['camera.js', 'text/javascript'],
 };
@@ -38,11 +40,13 @@ async function body(req, max = 65536) {
   }
 }
 
-export function createServer({ key, port = 3737, cap = 30, token, request = fetch, stillModel } = {}) {
+export function createServer({ key, port = 3737, cap = 30, token, request = fetch, stillModel, localModel, allowOpenAI = true } = {}) {
   let lease;
   let bridge;
   let stillAt = 0;
   let stillBusy = false;
+  let localBusy = false;
+  const local = localTutor(request, localModel);
   const origin = () => 'http://127.0.0.1:' + (server.address()?.port ?? port);
   const headers = () => ({ Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' });
 
@@ -96,9 +100,51 @@ export function createServer({ key, port = 3737, cap = 30, token, request = fetc
       } else if (req.headers.origin !== origin()) {
         throw httpError(403, 'Sai origin.');
       }
-      const data = await body(req, ['/api/still', '/bridge/reply'].includes(path) ? 5_500_000 : 65536);
+      const data = await body(req, ['/api/still', '/api/local/ask', '/bridge/reply'].includes(path) ? 5_500_000 : 65536);
       if (!mcp && !validId(data.client)) throw httpError(400, 'Thiếu mã tab.');
-      if (path === '/api/settings') return send(res, 200, { cap, still: Boolean(stillModel) });
+      if (path === '/api/settings') return send(res, 200, { cap, still: allowOpenAI && Boolean(stillModel), cloud: allowOpenAI });
+      if (path === '/api/local/status') return send(res, 200, await local.status());
+      if (path === '/api/local/ask') {
+        if (localBusy) throw httpError(409, 'Model đang xử lý một câu hỏi. Đợi chút rồi thử lại.');
+        localBusy = true;
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        res.once('close', abort);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]);
+        try {
+          const available = await local.status(signal);
+          if (!available.ready) throw httpError(503, available.error);
+          const upstream = await local.ask(data, signal);
+          if (!upstream.ok || !upstream.body) throw httpError(502, 'Ollama không xử lý được yêu cầu. Kiểm tra model và VRAM.');
+          res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+          for await (const chunk of upstream.body) {
+            if (res.destroyed) break;
+            if (!res.write(chunk)) {
+              await new Promise(resolve => {
+                const resume = () => {
+                  res.off('drain', resume);
+                  res.off('close', resume);
+                  resolve();
+                };
+                res.once('drain', resume);
+                res.once('close', resume);
+              });
+            }
+          }
+          if (!res.destroyed) res.end();
+          return;
+        } catch (error) {
+          if (res.destroyed) return;
+          if (res.headersSent) return res.end();
+          throw error;
+        } finally {
+          localBusy = false;
+          res.off('close', abort);
+        }
+      }
+      if (!allowOpenAI && (path === '/api/live/start' || path === '/api/still')) {
+        throw httpError(403, 'Chế độ dùng OpenAI đang tắt. Chọn AI Live trên máy.');
+      }
       if (path === '/api/live/start') {
         if (!key) throw httpError(503, 'Thiếu OPENAI_API_KEY phía server. Preview vẫn dùng được.');
         if (lease) throw httpError(409, 'Đã có phiên AI đang mở hoặc đang kết thúc.');
@@ -233,7 +279,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const localPath = join(dirname(fileURLToPath(import.meta.url)), '.mathcam');
   const token = randomBytes(32).toString('hex');
   const { server, stop } = createServer({
-    key: process.env.OPENAI_API_KEY, stillModel: process.env.MATHCAM_STILL_MODEL, port, cap, token,
+    key: process.env.OPENAI_API_KEY, stillModel: process.env.MATHCAM_STILL_MODEL,
+    allowOpenAI: process.env.MATHCAM_ENABLE_OPENAI === '1', localModel: process.env.MATHCAM_LOCAL_MODEL, port, cap, token,
   });
   server.listen(port, '127.0.0.1', async () => {
     try {
