@@ -147,3 +147,41 @@ test('MCP SDK discovers live tools over stdio and defaults to no camera access',
   const status = await client.callTool({ name: 'get_live_session_status', arguments: {} });
   assert.equal(status.isError, true);
 });
+
+test('local mode sends recent webcam images only to the installed loopback model and streams the answer', async t => {
+  const webcam = 'data:image/jpeg;base64,/9j/2Q==';
+  const calls = [];
+  const { post } = await setup(t, {
+    allowOpenAI: false,
+    request: async (url, options) => {
+      calls.push(url);
+      if (url.endsWith('/tags')) return Response.json({ models: [{ name: 'qwen3-vl:8b' }] });
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.model, 'qwen3-vl:8b');
+      assert.equal(payload.stream, true);
+      assert.deepEqual(payload.messages.at(-1).images, ['/9j/2Q==', '/9j/2Q==']);
+      assert.equal(options.redirect, 'error');
+      return new Response('{"message":{"content":"Dòng cuối đúng."},"done":false}\n{"done":true}\n');
+    },
+  });
+  assert.deepEqual(await (await post('/api/local/status')).json(), { ready: true, model: 'qwen3-vl:8b' });
+  const result = await post('/api/local/ask', { question: 'Dòng cuối có đúng không?', frames: [webcam, webcam] });
+  assert.equal(result.status, 200);
+  assert.match(await result.text(), /Dòng cuối đúng/);
+  assert.equal((await post('/api/live/start', payload())).status, 403);
+  assert.equal((await post('/api/still', { image: webcam })).status, 403);
+  assert.equal((await post('/api/local/ask', { question: '?', frames: ['https://example.test/image.jpg'] })).status, 400);
+  assert.ok(calls.every(url => url.startsWith('http://127.0.0.1:11434/')));
+});
+
+test('local tutor rejects a remote alias even at the loopback endpoint', async t => {
+  const calls = [];
+  const { post } = await setup(t, {
+    request: async url => {
+      calls.push(url);
+      return Response.json({ models: [{ name: 'qwen3-vl:8b', remote_model: 'qwen3-vl:235b' }] });
+    },
+  });
+  assert.equal((await post('/api/local/ask', { question: 'Đọc vở', frames: ['data:image/jpeg;base64,/9j/2Q=='] })).status, 503);
+  assert.deepEqual(calls, ['http://127.0.0.1:11434/api/tags']);
+});
