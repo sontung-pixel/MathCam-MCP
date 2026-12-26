@@ -1,6 +1,6 @@
 # MathCam
 
-Gia sư Toán tiếng Việt cho bài viết tay trước webcam PC. MathCam gửi track video H.264 qua WebRTC trực tiếp đến `gpt-live-1.2`. Dùng mic hoặc gõ câu hỏi để trao đổi trong cùng phiên. MCP stdio là công cụ bổ trợ cho ảnh, bản ghi và thông tin phiên.
+Gia sư Toán tiếng Việt cho bài viết tay trước webcam PC. Mặc định MathCam trả lời về hình trên webcam bằng một model chạy trên PC qua Ollama. Chế độ GPT-Live qua WebRTC có thể bật riêng. MCP stdio là công cụ bổ trợ cho ảnh, bản ghi và thông tin phiên.
 
 ## Chạy trên Windows
 
@@ -10,15 +10,27 @@ Cài Node.js 22.9 trở lên, dùng Chrome hoặc Edge có hỗ trợ H.264, r�
 git clone https://github.com/sontung-pixel/MathCam-MCP.git
 cd MathCam-MCP
 npm ci
-Copy-Item .env.example .env
 npm start
 ```
 
-Mở [http://127.0.0.1:3737](http://127.0.0.1:3737) và bấm **Mở Preview**. Preview dùng được khi bỏ trống API key. Để bật AI, điền `OPENAI_API_KEY` của project được cấp quyền Live vào `.env` trên PC, rồi khởi động lại server. Với camera bị chặn, kiểm tra quyền camera trong Windows và trong trình duyệt. Máy cần webcam vật lý hoặc nguồn camera tương thích với Windows.
+Mở [http://127.0.0.1:3737](http://127.0.0.1:3737) và bấm **Mở Preview**. Với camera bị chặn, kiểm tra quyền camera trong Windows và trong trình duyệt.
+
+### AI Live trên máy · 0 USD tiền API
+
+1. [Cài Ollama cho Windows](https://ollama.com/download/windows). Mở Ollama, rồi chạy `ollama pull qwen3-vl:8b` trong PowerShell. Model tải khoảng 6,2 GB một lần. Để dùng bản nhẹ khoảng 3,3 GB, chạy `ollama pull qwen3-vl:4b` và đặt `MATHCAM_LOCAL_MODEL=qwen3-vl:4b` trong `.env`.
+2. Dùng **Mở Preview → Bắt đầu AI Live trên máy**. Đặt vở gần webcam, giữ yên một nhịp và gõ “Đọc dòng cuối, rồi kiểm tra phép biến đổi”. Câu trả lời hiện dần trong khung bản chép lời.
+3. Nếu muốn model tự nhận xét, bật **Tự nhận xét khi vở thay đổi**. MathCam đợi khung hình ổn định và phân tích khi thấy thay đổi. Tính năng này phù hợp khi đặt camera cố định và chỉ để phần vở trong khung. Model có thể bỏ sót thay đổi nhỏ hoặc nhầm chuyển động tay, ánh sáng với chuyển động của vở.
+
+MathCam tự giữ vài khung hình webcam trong RAM, ưu tiên ảnh mới nhất có độ phân giải cao. Khi anh hỏi hoặc bật tự nhận xét, nó gửi tới ba khung theo thứ tự thời gian qua Ollama ở `127.0.0.1:11434`. Ollama sinh câu trả lời ngay trong lúc Preview chạy. Đây là xem **khung hình liên tiếp**, và có độ trễ khi nạp model hoặc xử lý ảnh. Chế độ này dùng văn bản. Webcam và câu hỏi được xử lý trên PC, không cần API key hay đăng nhập. Gõ `ollama ps` sau câu đầu để xem model đang chạy trên GPU hay CPU. [Ollama Vision](https://docs.ollama.com/capabilities/vision) · [Model và dung lượng](https://ollama.com/library/qwen3-vl)
+
+### GPT-Live qua OpenAI · tính phí theo phiên
+
+Để dùng chế độ tùy chọn này, tạo `.env` từ `.env.example`, đặt `MATHCAM_ENABLE_OPENAI=1`, điền `OPENAI_API_KEY` của project được cấp quyền Live, rồi khởi động lại server.
 
 | Chế độ | Camera gửi đi | Mic | Phản hồi |
 | --- | --- | --- | --- |
 | Preview | Tắt | Tắt | Xem trước trên PC |
+| AI Live trên máy | Khung hình chỉ tới Ollama trên PC | Tắt | Phản hồi văn bản |
 | AI Live | WebRTC đến OpenAI | Người dùng bật nếu muốn | Bản chép lời, có thể bật tiếng |
 | Silent AI Live | WebRTC đến OpenAI | Tắt | Gõ câu hỏi và đọc bản chép lời, có thể bật tiếng chủ động |
 
