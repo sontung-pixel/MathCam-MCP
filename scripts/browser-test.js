@@ -3,7 +3,16 @@ import { once } from 'node:events';
 import { chromium } from 'playwright';
 import { createServer } from '../server.js';
 
-const { server } = createServer({ key: 'mock-project-key' });
+let localFrames;
+const { server } = createServer({ key: 'mock-project-key', request: async (url, options) => {
+  if (url === 'http://127.0.0.1:11434/api/tags') return Response.json({ models: [{ name: 'qwen3-vl:8b' }] });
+  if (url === 'http://127.0.0.1:11434/api/chat') {
+    const { messages } = JSON.parse(options.body);
+    localFrames = messages.at(-1).images;
+    return new Response('{"message":{"content":"Bước biến đổi đúng."},"done":false}\n{"done":true}\n');
+  }
+  throw new Error('Unexpected upstream: ' + url);
+} });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const origin = 'http://127.0.0.1:' + server.address().port;
@@ -106,6 +115,20 @@ try {
   await page.locator('#ai-state').getByText('Chưa kết nối', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.originalCamera.readyState), 'ended');
   assert.equal(await page.locator('#preview').evaluate(element => element.srcObject), null);
+  await page.getByRole('button', { name: 'Mở Preview' }).click();
+  await page.waitForFunction(() => document.getElementById('preview').videoWidth > 0);
+  await page.getByRole('button', { name: 'Bắt đầu AI Live trên máy' }).click();
+  await page.getByText('Ollama · Sẵn sàng').waitFor();
+  await page.getByRole('textbox', { name: 'Hỏi về phần đang thấy trên vở' }).fill('Vở đang viết gì?');
+  await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+  await page.getByText('Bước biến đổi đúng.', { exact: false }).waitFor();
+  assert.ok(localFrames.length >= 1 && localFrames.length <= 3);
+  assert.ok(localFrames.every(image => image.startsWith('/9j/')));
+  assert.equal(await page.locator('#cost').innerText(), '0 USD API');
+  assert.equal(requests, 2);
+  await page.getByRole('button', { name: 'Dừng phiên và camera' }).click();
+  assert.equal(await page.locator('#preview').evaluate(element => element.srcObject), null);
+  console.log('Local browser test passed: camera images sent to a mocked Ollama service and answer streamed.');
   console.log('Browser test passed: genuine H.264 RTP and decoded frames at a local test peer; GPT-Live was mocked.');
 } finally {
   await browser?.close();
