@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathCam · Gia sư Toán trực tiếp</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><h1>MathCam</h1><p>Gia sư Toán qua webcam</p></header>
+<main>
+<section class="panel" aria-label="Camera và phiên">
+  <div class="preview"><video id="preview" autoplay muted playsinline aria-label="Xem trước webcam"></video><span id="off">Camera đang tắt</span></div>
+  <dl class="status">
+    <div><dt>Chế độ</dt><dd id="mode">Preview</dd></div>
+    <div><dt>Camera</dt><dd id="cam-state">Tắt</dd></div>
+    <div><dt>Phiên AI</dt><dd id="ai-state">Chưa kết nối</dd></div>
+    <div><dt>Video tới OpenAI</dt><dd id="tx">Tắt</dd></div>
+    <div><dt>Mic</dt><dd id="mic-state">Tắt</dd></div>
+    <div><dt>Thời lượng</dt><dd id="duration">0:00</dd></div>
+    <div><dt>Chi phí phiên</dt><dd id="cost">Chưa có</dd></div>
+    <div><dt>Ghi hình</dt><dd id="rec-state">Tắt</dd></div>
+  </dl>
+  <div class="actions">
+    <button id="preview-on">Mở Preview</button><button id="live">Bắt đầu AI Live</button><button id="silent">Bắt đầu Silent AI Live</button>
+    <button id="stop" class="danger">Dừng phiên và camera</button>
+  </div>
+  <p id="notice" role="status" aria-live="polite"></p>
+  <details><summary>Ảnh và video trên máy</summary>
+    <div class="actions">
+      <button id="photo">Tải ảnh rõ nét</button><button id="inspect" hidden>Gửi ảnh rõ nét để đọc</button>
+      <button id="record">Ghi video</button><button id="pause">Tạm dừng</button><button id="record-stop">Kết thúc ghi</button>
+    </div>
+    <div id="recordings"></div>
+  </details>
+</section>
+<section class="panel" aria-label="Gia sư">
+  <h2>Phiên gia sư</h2>
+  <p>AI Live gửi camera đến OpenAI. Video hoạt động có giá niêm yết khoảng 0,07 USD/phút. Ảnh gửi riêng có thể phát sinh phí thêm.</p>
+  <label>Camera <select id="camera"><option value="">Mặc định</option></select></label>
+  <label>Chất lượng truyền
+  <select id="profile"><option value="economy">Tiết kiệm</option><option value="balanced" selected>Cân bằng</option><option value="detailed">Chi tiết</option></select></label>
+  <label>Phản hồi của gia sư
+  <select id="behavior"><option value="balanced">Báo lỗi đáng kể hoặc khi được hỏi</option><option value="observe">Chỉ quan sát</option><option value="immediate">Sửa lỗi ngay</option><option value="asked">Chờ câu hỏi</option><option value="steps">Nhận xét sau từng bước</option></select></label>
+  <label>Giới hạn phiên (phút) <input id="minutes" type="number" min="1" max="30" value="10"></label>
+  <div class="actions"><button id="mic">Bật mic</button><button id="voice">Bật tiếng AI</button></div>
+  <audio id="audio" autoplay muted></audio>
+  <h3>Bản chép lời</h3>
+  <div id="transcript" role="log" aria-label="Bản chép lời" tabindex="0"></div>
+  <form id="ask"><label for="question">Hỏi về phần đang thấy trên vở</label><div class="actions"><input id="question" maxlength="350" autocomplete="off" placeholder="Dòng cuối đã biến đổi đúng chưa?"><button id="send">Gửi</button></div></form>
+  <details><summary>Kết nối MCP cục bộ</summary>
+    <label class="check"><input id="mcp" type="checkbox"> Cho phép client MCP lấy ảnh và thông tin phiên</label>
+    <label class="check"><input id="control" type="checkbox" disabled> Cho phép MCP quản lý camera và ghi hình</label>
+    <p>Mở camera bằng nút Preview để cấp quyền. Ảnh có thể được client MCP đang kết nối nhận và xử lý.</p>
+  </details>
+</section>
+</main>
+</body>
+</html>
