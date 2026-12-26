@@ -16,14 +16,14 @@
     <div><dt>Chế độ</dt><dd id="mode">Preview</dd></div>
     <div><dt>Camera</dt><dd id="cam-state">Tắt</dd></div>
     <div><dt>Phiên AI</dt><dd id="ai-state">Chưa kết nối</dd></div>
-    <div><dt>Video tới OpenAI</dt><dd id="tx">Tắt</dd></div>
+    <div><dt id="tx-label">Video tới OpenAI</dt><dd id="tx">Tắt</dd></div>
     <div><dt>Mic</dt><dd id="mic-state">Tắt</dd></div>
     <div><dt>Thời lượng</dt><dd id="duration">0:00</dd></div>
     <div><dt>Chi phí phiên</dt><dd id="cost">Chưa có</dd></div>
     <div><dt>Ghi hình</dt><dd id="rec-state">Tắt</dd></div>
   </dl>
   <div class="actions">
-    <button id="preview-on">Mở Preview</button><button id="live">Bắt đầu AI Live</button><button id="silent">Bắt đầu Silent AI Live</button>
+    <button id="preview-on">Mở Preview</button><button id="local">Bắt đầu AI Live trên máy</button><button id="live" hidden>Bắt đầu AI Live</button><button id="silent" hidden>Bắt đầu Silent AI Live</button>
     <button id="stop" class="danger">Dừng phiên và camera</button>
   </div>
   <p id="notice" role="status" aria-live="polite"></p>
@@ -37,7 +37,8 @@
 </section>
 <section class="panel" aria-label="Gia sư">
   <h2>Phiên gia sư</h2>
-  <p>AI Live gửi camera đến OpenAI. Video hoạt động có giá niêm yết khoảng 0,07 USD/phút. Ảnh gửi riêng có thể phát sinh phí thêm.</p>
+  <p id="session-help">AI Live trên máy dùng Ollama và các khung hình gần đây từ webcam. Chi phí API 0 USD.</p>
+  <label class="check"><input id="local-auto" type="checkbox" disabled> Tự nhận xét khi vở thay đổi</label>
   <label>Camera <select id="camera"><option value="">Mặc định</option></select></label>
   <label>Chất lượng truyền
   <select id="profile"><option value="economy">Tiết kiệm</option><option value="balanced" selected>Cân bằng</option><option value="detailed">Chi tiết</option></select></label>
